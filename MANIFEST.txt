@@ -1,0 +1,9 @@
+SudokuKit — file manifest
+index.html — the app (single file)
+README.md — complete readme
+sudokukit-hero.webp / sudokukit-flatlay.webp — AI-generated photography
+qa-test.js — 58-assertion jsdom QA
+favicon.svg, 404.html, robots.txt, sitemap.xml, .nojekyll, LICENSE
+TECHNIQUES.md, DAILY-PUZZLE.md, DIFFICULTY.md, NOTES-AND-HINTS.md,
+KEYBOARD.md, PRINTING.md, PRIVACY.md, STORAGE.md, ACCESSIBILITY.md,
+FAQ.md, GLOSSARY.md, CHANGELOG.md, ROADMAP.md
