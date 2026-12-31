@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>SudokuKit — The Morning Puzzle, Done Properly</title>
+<meta name="description" content="A beautiful newspaper-style Sudoku: daily puzzle, four difficulties, pencil notes, gentle hints, timer, mistakes and your solving ledger. Free, no signup, works offline in your browser.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700;9..144,900&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --paper:#faf3e7; --paper2:#f3e7d3; --card:#fffaf0; --ink:#2b1a10; --ink2:#5c4633;
+  --bronze:#a06a2c; --amber:#e8a33d; --gold:#c98a2d; --terra:#b4502e; --line:#e2d2b8;
+  --sel:#f6d9a8; --peer:#f7ecd9; --same:#efc98a; --wrong:#b3261e; --good:#6b7c3f;
+  --shadow:0 18px 44px rgba(73,45,18,.16);
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{font-family:Inter,system-ui,sans-serif;background:var(--paper);color:var(--ink);line-height:1.55;
+  background-image:radial-gradient(rgba(160,106,44,.07) 1px,transparent 1px);background-size:22px 22px}
+h1,h2,h3,.serif{font-family:Fraunces,Georgia,serif}
+img{max-width:100%;display:block}
+button{font-family:inherit;cursor:pointer}
+.wrap{max-width:1160px;margin:0 auto;padding:0 20px}
+.kicker{letter-spacing:.22em;text-transform:uppercase;font-size:11px;font-weight:800;color:var(--terra)}
+.helper{color:var(--ink2);font-size:14px}
+.reveal{opacity:0;transform:translateY(22px);transition:opacity .7s ease,transform .7s ease}
+.reveal.in{opacity:1;transform:none}
+
+/* intro */
+#intro{position:fixed;inset:0;z-index:90;background:#1d1109;color:#faf3e7;display:flex;flex-direction:column;
+  align-items:center;justify-content:center;gap:18px;cursor:pointer;transition:opacity .6s ease,visibility .6s}
+#intro.done{opacity:0;visibility:hidden;pointer-events:none}
+.intro-grid{display:grid;grid-template-columns:repeat(3,44px);grid-template-rows:repeat(3,44px);gap:5px}
+.intro-grid span{display:flex;align-items:center;justify-content:center;border:1.5px solid rgba(232,163,61,.55);
+  border-radius:8px;font-family:Fraunces,serif;font-size:22px;font-weight:700;color:var(--amber);
+  animation:cellpop .55s cubic-bezier(.2,1.6,.4,1) both}
+@keyframes cellpop{from{opacity:0;transform:scale(.4) rotate(-8deg)}to{opacity:1;transform:none}}
+#intro h1{font-size:clamp(38px,7vw,64px);font-weight:900;letter-spacing:.01em;animation:rise .7s .35s both}
+#intro h1 em{color:var(--amber);font-style:normal}
+#intro p{color:#d8c3a5;animation:rise .7s .5s both;text-align:center;padding:0 20px}
+@keyframes rise{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+.intro-bar{width:210px;height:4px;background:rgba(250,243,231,.18);border-radius:99px;overflow:hidden}
+.intro-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),var(--terra));animation:fill 2.4s linear both}
+@keyframes fill{to{width:100%}}
+.intro-skip{font-size:12px;letter-spacing:.18em;text-transform:uppercase;color:#b99f7d}
+
+/* masthead */
+.masthead{border-bottom:3px double var(--ink);padding:14px 0 10px;margin-top:6px}
+.mast-row{display:flex;justify-content:space-between;align-items:center;gap:14px;font-size:12px;color:var(--ink2);flex-wrap:wrap}
+.mast-title{text-align:center;font-size:clamp(44px,8vw,84px);font-weight:900;line-height:.95;padding:10px 0 4px}
+.mast-title em{color:var(--terra);font-style:normal}
+.mast-sub{text-align:center;color:var(--ink2);font-size:14px;padding-bottom:8px}
+nav.tabs{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:12px 0 4px}
+nav.tabs a{color:var(--ink);text-decoration:none;font-weight:700;font-size:13px;padding:8px 16px;border:1.5px solid var(--ink);
+  border-radius:99px;background:var(--card);transition:.25s}
+nav.tabs a:hover{background:var(--ink);color:var(--paper);transform:translateY(-2px)}
+
+/* hero */
+.hero{display:grid;grid-template-columns:1.05fr .95fr;gap:34px;align-items:center;padding:44px 0 30px}
+.hero h2{font-size:clamp(32px,5vw,54px);line-height:1.05;font-weight:900}
+.hero h2 em{color:var(--bronze);font-style:italic}
+.hero p.lead{margin:16px 0;color:var(--ink2);font-size:17px;max-width:52ch}
+.hero-photo{border-radius:22px;overflow:hidden;box-shadow:var(--shadow);border:6px solid #fffaf0;transform:rotate(1.2deg)}
+.hero-photo img{width:100%;height:100%;object-fit:cover;animation:kenburns 22s ease-in-out infinite alternate}
+@keyframes kenburns{from{transform:scale(1) translate(0,0)}to{transform:scale(1.12) translate(-1.5%,1.5%)}}
+.stat-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;text-align:center;box-shadow:0 6px 18px rgba(73,45,18,.07)}
+.stat b{font-family:Fraunces,serif;font-size:26px;display:block;color:var(--terra)}
+.stat span{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:var(--ink2);font-weight:700}
+.btn{display:inline-flex;align-items:center;gap:8px;border:none;border-radius:99px;padding:13px 24px;font-weight:800;
+  font-size:15px;background:linear-gradient(135deg,var(--terra),#93391d);color:#fff7ea;box-shadow:0 12px 26px rgba(180,80,46,.35);
+  transition:.25s;text-decoration:none}
+.btn:hover{transform:translateY(-2px);box-shadow:0 16px 32px rgba(180,80,46,.42)}
+.btn.ghost{background:var(--card);color:var(--ink);border:1.5px solid var(--ink);box-shadow:none}
+.btn.small{padding:9px 16px;font-size:13px}
+
+/* puzzle desk */
+section{padding:34px 0}
+.sec-head{display:flex;align-items:end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:20px}
+.sec-head h2{font-size:clamp(28px,4vw,42px);font-weight:900}
+.desk{display:grid;grid-template-columns:minmax(320px,560px) 1fr;gap:30px;align-items:start}
+.board-card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:20px;box-shadow:var(--shadow);position:sticky;top:16px}
+.board-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:14px;flex-wrap:wrap}
+.pill{display:inline-flex;align-items:center;gap:6px;background:var(--paper2);border:1px solid var(--line);
+  border-radius:99px;padding:6px 13px;font-size:12.5px;font-weight:800}
+.pill b{color:var(--terra)}
+#board{display:grid;grid-template-columns:repeat(9,1fr);border:3px solid var(--ink);border-radius:10px;overflow:hidden;
+  background:#fffdf7;aspect-ratio:1;position:relative}
+.cell{position:relative;border-right:1px solid var(--line);border-bottom:1px solid var(--line);background:transparent;
+  font-family:Fraunces,serif;font-size:clamp(18px,3.4vw,30px);font-weight:500;color:var(--bronze);
+  display:flex;align-items:center;justify-content:center;padding:0;transition:background .15s;min-height:0}
+.cell.given{color:var(--ink);font-weight:900}
+.cell.peer{background:var(--peer)}
+.cell.same{background:var(--same)}
+.cell.sel{background:var(--sel);box-shadow:inset 0 0 0 2.5px var(--terra);z-index:2}
+.cell.wrong{color:var(--wrong);animation:shake .35s}
+.cell.hinted{color:var(--good)}
+.cell.br{border-right:2.5px solid var(--ink)}
+.cell.bb{border-bottom:2.5px solid var(--ink)}
+.cell .notes{position:absolute;inset:2px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);
+  font-family:Inter,sans-serif;font-size:clamp(8px,1.4vw,11px);color:var(--ink2);font-weight:600}
+.cell .notes i{font-style:normal;display:flex;align-items:center;justify-content:center}
+@keyframes shake{0%,100%{transform:none}25%{transform:translateX(-3px)}75%{transform:translateX(3px)}}
+#pauseVeil{position:absolute;inset:0;background:rgba(250,243,231,.94);backdrop-filter:blur(6px);z-index:5;
+  display:none;flex-direction:column;align-items:center;justify-content:center;gap:12px;text-align:center;border-radius:8px}
+#pauseVeil.show{display:flex}
+.progress-line{height:8px;background:var(--paper2);border-radius:99px;overflow:hidden;margin-top:16px}
+.progress-line i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--amber),var(--terra));transition:width .4s;border-radius:99px}
+#gameMsg{margin-top:12px;font-size:14px;font-weight:600;color:var(--ink2);min-height:22px}
+#gameMsg.win{color:var(--good);font-size:16px}
+
+.controls{display:flex;flex-direction:column;gap:18px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:20px;padding:20px;box-shadow:0 8px 24px rgba(73,45,18,.08)}
+.panel h3{font-size:20px;margin-bottom:6px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.seg button{flex:1;min-width:76px;padding:11px 8px;border-radius:12px;border:1.5px solid var(--line);background:var(--paper);
+  font-weight:800;font-size:14px;color:var(--ink2);transition:.2s}
+.seg button small{display:block;font-weight:600;font-size:11px;color:var(--bronze)}
+.seg button.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.seg button.on small{color:var(--amber)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.pad button{aspect-ratio:1.35;border-radius:16px;border:1px solid #d9bd8f;
+  background:linear-gradient(160deg,#f0d9ae,#e3c184);font-family:Fraunces,serif;font-size:30px;font-weight:900;color:#4a2c12;
+  box-shadow:0 5px 0 #b98d4e,0 10px 18px rgba(73,45,18,.16);transition:.15s;position:relative}
+.pad button:hover{transform:translateY(-2px)}
+.pad button:active{transform:translateY(3px);box-shadow:0 2px 0 #b98d4e}
+.pad button small{position:absolute;top:6px;right:10px;font-family:Inter,sans-serif;font-size:11px;font-weight:800;color:var(--terra)}
+.pad button.done{opacity:.32;pointer-events:none}
+.actions{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:12px}
+.actions button{padding:12px 6px;border-radius:13px;border:1.5px solid var(--line);background:var(--paper);
+  font-weight:800;font-size:13.5px;color:var(--ink);transition:.2s}
+.actions button:hover{border-color:var(--bronze);transform:translateY(-1px)}
+.actions button.on{background:var(--terra);color:#fff7ea;border-color:var(--terra)}
+.actions button small{display:block;font-weight:600;color:var(--ink2);font-size:11px}
+.actions button.on small{color:#ffd9c4}
+kbd{background:var(--paper2);border:1px solid var(--line);border-bottom-width:2.5px;border-radius:6px;
+  padding:1px 7px;font-size:12px;font-family:inherit;font-weight:700}
+
+/* techniques + ledger + guides */
+.split{display:grid;grid-template-columns:.9fr 1.1fr;gap:30px;align-items:center}
+.flatlay{border-radius:22px;overflow:hidden;box-shadow:var(--shadow);border:6px solid #fffaf0;transform:rotate(-1.2deg)}
+.flatlay img{width:100%;height:100%;object-fit:cover;animation:kenburns 26s ease-in-out infinite alternate}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px;box-shadow:0 8px 22px rgba(73,45,18,.07);
+  transition:.25s}
+.card:hover{transform:translateY(-4px);box-shadow:var(--shadow)}
+.card .num{font-family:Fraunces,serif;font-size:15px;font-weight:900;color:#fff7ea;background:var(--terra);
+  width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;margin-bottom:12px}
+.card h3{font-size:19px;margin-bottom:6px}
+.card p{font-size:14px;color:var(--ink2)}
+.ledger{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}
+details{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px 20px;margin-bottom:12px}
+summary{font-family:Fraunces,serif;font-weight:700;font-size:18px;cursor:pointer}
+details p{margin-top:10px;color:var(--ink2);font-size:15px}
+footer{border-top:3px double var(--ink);padding:26px 0 44px;text-align:center;color:var(--ink2);font-size:13.5px}
+
+/* coach + toast + confetti */
+#coach{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);z-index:80;background:var(--ink);color:#faf3e7;
+  border-radius:18px;padding:18px 22px;max-width:min(440px,92vw);box-shadow:0 24px 50px rgba(0,0,0,.35);transition:transform .5s cubic-bezier(.2,1.2,.3,1)}
+#coach.show{transform:translate(-50%,0)}
+#coach h3{color:var(--amber);margin-bottom:5px}
+#coach p{font-size:14px;color:#e8dcc6}
+#coach .row{display:flex;justify-content:space-between;align-items:center;margin-top:14px}
+#coach button{background:var(--amber);border:none;border-radius:99px;padding:9px 20px;font-weight:800;color:#2b1a10}
+#toast{position:fixed;top:20px;left:50%;transform:translate(-50%,-90px);z-index:85;background:var(--ink);color:#faf3e7;
+  padding:12px 22px;border-radius:99px;font-weight:700;font-size:14px;transition:transform .45s cubic-bezier(.2,1.3,.3,1);
+  box-shadow:0 16px 36px rgba(0,0,0,.3);max-width:92vw;text-align:center}
+#toast.show{transform:translate(-50%,0)}
+#confetti{position:fixed;inset:0;pointer-events:none;z-index:70}
+@media(max-width:900px){
+  .hero,.desk,.split{grid-template-columns:1fr}
+  .board-card{position:static}
+  .stat-strip{grid-template-columns:repeat(2,1fr)}
+}
+@media print{
+  #intro,#coach,#toast,nav.tabs,.controls,.hero,footer,.no-print{display:none!important}
+  body{background:#fff}.board-card{box-shadow:none;border:none;position:static}
+}
+@media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<div id="intro" role="button" aria-label="Skip intro" tabindex="0">
+  <div class="intro-grid" id="introGrid"></div>
+  <h1>Sudoku<em>Kit</em></h1>
+  <p>The morning puzzle, done properly — notes, hints and a solving ledger.</p>
+  <div class="intro-bar"><i></i></div>
+  <div class="intro-skip">Tap anywhere to skip</div>
+</div>
+
+<canvas id="confetti"></canvas>
+<div id="toast" role="status"></div>
+
+<div class="wrap">
+  <header class="masthead">
+    <div class="mast-row">
+      <span id="todayLine">Today's edition</span>
+      <span>Free forever &middot; No signup &middot; Works offline</span>
+      <span>Vol. 1 &middot; The Puzzle Page</span>
+    </div>
+    <div class="mast-title">Sudoku<em>Kit</em></div>
+    <p class="mast-sub">One grid. Nine numbers. Zero guesswork — every puzzle here has exactly one solution.</p>
+    <nav class="tabs">
+      <a href="#play">Play</a><a href="#techniques">Techniques</a><a href="#ledger">Your ledger</a><a href="#guides">Guides</a>
+    </nav>
+  </header>
+
+  <div class="hero">
+    <div>
+      <p class="kicker">The daily ritual</p>
+      <h2>Coffee first.<br>Then <em>one honest grid.</em></h2>
+      <p class="lead">SudokuKit deals you a fresh puzzle at four difficulties — or the same Daily puzzle everyone gets today — with pencil notes, gentle hints, a timer and a ledger of your solves. Your half-finished grid is saved on this device, so you can close the tab and pick it up with tomorrow's coffee.</p>
+      <a class="btn" href="#play">Play today's puzzle</a>
+      <button class="btn ghost" id="heroDailyBtn" type="button">Daily puzzle</button>
+      <div class="stat-strip">
+        <div class="stat"><b id="statPlayed">0</b><span>Played</span></div>
+        <div class="stat"><b id="statWon">0</b><span>Solved</span></div>
+        <div class="stat"><b id="statStreak">0</b><span>Day streak</span></div>
+        <div class="stat"><b id="statBest">—</b><span>Best time</span></div>
+      </div>
+    </div>
+    <figure class="hero-photo">
+      <img src="sudokukit-hero.webp" alt="A newspaper Sudoku page beside a cup of coffee in morning light" onerror="this.style.display='none'">
+    </figure>
+  </div>
+
+  <section id="play">
+    <div class="sec-head">
+      <div>
+        <p class="kicker">The puzzle desk</p>
+        <h2>Your grid</h2>
+      </div>
+      <p class="helper">Tap a cell, then tap a number. <kbd>1</kbd>–<kbd>9</kbd> type, arrows move, <kbd>N</kbd> notes, <kbd>H</kbd> hint.</p>
+    </div>
+
+    <div class="desk">
+      <div class="board-card">
+        <div class="board-top">
+          <span class="pill" id="diffPill">Medium</span>
+          <span class="pill">Time <b id="timer">00:00</b></span>
+          <span class="pill">Mistakes <b id="mistakes">0</b></span>
+          <span class="pill">Hints <b id="hintsUsed">0</b></span>
+        </div>
+        <div style="position:relative">
+          <div id="board" role="grid" aria-label="Sudoku board"></div>
+          <div id="pauseVeil">
+            <h3 class="serif" style="font-size:28px">Paused</h3>
+            <p class="helper">The grid is hidden so the timer stays honest.</p>
+            <button class="btn" id="resumeBtn" type="button">Resume</button>
+          </div>
+        </div>
+        <div class="progress-line"><i id="progressBar"></i></div>
+        <p id="gameMsg">Pick a difficulty, or press Daily for today's shared puzzle.</p>
+      </div>
+
+      <div class="controls">
+        <div class="panel">
+          <h3>New puzzle</h3>
+          <p class="helper">Fewer starting numbers means a harder solve. Every puzzle is generated fresh and checked to have exactly one solution.</p>
+          <div class="seg" id="diffSeg">
+            <button type="button" data-diff="easy">Easy<small>~42 given</small></button>
+            <button type="button" data-diff="medium">Medium<small>~34 given</small></button>
+            <button type="button" data-diff="hard">Hard<small>~28 given</small></button>
+            <button type="button" data-diff="expert">Expert<small>~24 given</small></button>
+          </div>
+          <div class="actions" style="grid-template-columns:1fr 1fr">
+            <button type="button" id="dailyBtn">Daily puzzle<small>same for everyone today</small></button>
+            <button type="button" id="newBtn">Another one<small>same difficulty</small></button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Number tiles</h3>
+          <p class="helper">The small number is how many of that digit are still left to place.</p>
+          <div class="pad" id="pad"></div>
+          <div class="actions">
+            <button type="button" id="notesBtn">Notes<small>pencil marks</small></button>
+            <button type="button" id="eraseBtn">Erase<small>clear cell</small></button>
+            <button type="button" id="undoBtn">Undo<small>step back</small></button>
+            <button type="button" id="hintBtn">Hint<small>reveal one cell</small></button>
+            <button type="button" id="checkBtn">Check<small>count mistakes</small></button>
+            <button type="button" id="pauseBtn">Pause<small>hide the grid</small></button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <h3>Finish &amp; share</h3>
+          <p class="helper">Restart clears only your entries — the printed numbers stay. Print gives you a clean paper copy.</p>
+          <div class="actions" style="grid-template-columns:1fr 1fr 1fr">
+            <button type="button" id="restartBtn">Restart<small>same puzzle</small></button>
+            <button type="button" id="copyBtn">Copy result<small>for sharing</small></button>
+            <button type="button" id="printBtn">Print<small>paper copy</small></button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section id="techniques">
+    <div class="split" style="margin-bottom:30px">
+      <figure class="flatlay">
+        <img src="sudokukit-flatlay.webp" alt="Wooden number tiles one to nine beside a notebook grid" onerror="this.style.display='none'">
+      </figure>
+      <div>
+        <p class="kicker">Solve like a regular</p>
+        <h2 class="serif" style="font-size:clamp(28px,4vw,42px);font-weight:900;line-height:1.1">Six moves that solve<br>almost every grid</h2>
+        <p class="helper" style="margin-top:12px;font-size:16px">You never need to guess. Work these in order, pencil notes on, and the grid opens up. When you are truly stuck, a Hint here reveals one cell — then look at <em>why</em> it had to be that number.</p>
+      </div>
+    </div>
+    <div class="cards" id="techCards"></div>
+  </section>
+
+  <section id="ledger">
+    <div class="sec-head">
+      <div>
+        <p class="kicker">Your ledger</p>
+        <h2>Solving record</h2>
+      </div>
+      <button class="btn ghost small no-print" id="eraseAllBtn" type="button">Erase all my data</button>
+    </div>
+    <div class="ledger" id="ledgerGrid"></div>
+    <p class="helper" style="margin-top:14px">Everything lives in this browser's local storage — nothing is uploaded, and erasing really erases.</p>
+  </section>
+
+  <section id="guides">
+    <div class="sec-head">
+      <div>
+        <p class="kicker">Plain-words guides</p>
+        <h2>Good to know</h2>
+      </div>
+    </div>
+    <div id="guideList"></div>
+  </section>
+
+  <footer>
+    <p class="serif" style="font-size:20px;color:var(--ink)">SudokuKit</p>
+    <p>Built as one self-contained page. Puzzles are generated on your device and verified to have a single solution.<br>
+    Made for slow mornings — one grid at a time.</p>
+  </footer>
+</div>
+
+<div id="coach" role="dialog" aria-label="Getting started">
+  <h3 id="coachTitle">Welcome</h3>
+  <p id="coachBody"></p>
+  <div class="row">
+    <span id="coachStep" style="font-size:12px;color:#b99f7d;font-weight:700"></span>
+    <button type="button" id="coachBtn">Next</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------- helpers ---------- */
+function $(id){return document.getElementById(id);}
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];});}
+function fmtTime(s){s=Math.max(0,Math.floor(s));var m=Math.floor(s/60),r=s%60;
+  return (m<10?"0":"")+m+":"+(r<10?"0":"")+r;}
+function todayKey(d){d=d||new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");}
+var toastTimer=null;
+function toast(msg){var t=$("toast");t.textContent=msg;t.classList.add("show");
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){t.classList.remove("show");},2600);}
+
+/* ---------- seeded RNG ---------- */
+function hashSeed(str){var h=2166136261;for(var i=0;i<str.length;i++){h^=str.charCodeAt(i);h=Math.imul(h,16777619);}return h>>>0;}
+function mulberry32(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;
+  var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;
+  return((t^t>>>14)>>>0)/4294967296;};}
+function shuffled(arr,rng){var a=arr.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(rng()*(i+1));
+  var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+
+/* ---------- sudoku core ---------- */
+var ROW=[],COL=[],BOX=[],PEERS=[];
+(function(){for(var i=0;i<81;i++){ROW[i]=Math.floor(i/9);COL[i]=i%9;BOX[i]=Math.floor(ROW[i]/3)*3+Math.floor(COL[i]/3);}
+  for(var a=0;a<81;a++){var set={};for(var b=0;b<81;b++){if(b!==a&&(ROW[b]===ROW[a]||COL[b]===COL[a]||BOX[b]===BOX[a]))set[b]=1;}
+    PEERS[a]=Object.keys(set).map(Number);}})();
+
+function candidates(board,i){
+  var used=0;
+  for(var k=0;k<PEERS[i].length;k++){var v=board[PEERS[i][k]];if(v)used|=1<<v;}
+  var out=[];for(var d=1;d<=9;d++)if(!(used&(1<<d)))out.push(d);
+  return out;
+}
+function countSolutions(board,limit){
+  var best=-1,bestCands=null;
+  for(var i=0;i<81;i++){if(board[i]===0){var c=candidates(board,i);
+    if(c.length===0)return 0;
+    if(bestCands===null||c.length<bestCands.length){best=i;bestCands=c;if(c.length===1)break;}}}
+  if(best===-1)return 1;
+  var total=0;
+  for(var j=0;j<bestCands.length;j++){board[best]=bestCands[j];
+    total+=countSolutions(board,limit);
+    board[best]=0;
+    if(total>=limit)return total;}
+  return total;
+}
+function generateSolution(rng){
+  var board=new Array(81).fill(0);
+  function fill(pos){
+    if(pos===81)return true;
+    var cands=shuffled(candidates(board,pos),rng);
+    for(var k=0;k<cands.length;k++){board[pos]=cands[k];if(fill(pos+1))return true;board[pos]=0;}
+    return false;
+  }
+  fill(0);return board;
+}
+var GIVENS={easy:42,medium:34,hard:28,expert:24};
+function generatePuzzle(diff,rng){
+  var solution=generateSolution(rng);
+  var puzzle=solution.slice();
+  var target=GIVENS[diff]||34;
+  var order=shuffled(Array.from({length:81},function(_,i){return i;}),rng);
+  var givens=81;
+  for(var k=0;k<order.length&&givens>target;k++){
+    var i=order[k],keep=puzzle[i];
+    puzzle[i]=0;
+    var probe=puzzle.slice();
+    if(countSolutions(probe,2)!==1){puzzle[i]=keep;}
+    else{givens--;}
+  }
+  return{puzzle:puzzle,solution:solution,givens:givens};
+}
+
+/* ---------- state ---------- */
+var LS_KEY="sudokukit_v1";
+var state={seen:false,stats:{played:0,won:0,streak:0,lastWinDate:"",best:{},winsByDiff:{},dailyWon:""},game:null};
+try{var raw=localStorage.getItem(LS_KEY);if(raw){var parsed=JSON.parse(raw);if(parsed&&parsed.stats)state=parsed;}}catch(e){}
+function save(){try{localStorage.setItem(LS_KEY,JSON.stringify(state));}catch(e){}}
+
+var game=null; /* {diff,daily,puzzle,solution,values,notes,hinted,mistakes,hints,seconds,paused,done,counted} */
+var selected=-1,notesMode=false,undoStack=[];
+
+function newGame(diff,daily){
+  var rng=daily?mulberry32(hashSeed("sudokukit-daily-"+todayKey())):mulberry32((Math.random()*4294967296)>>>0);
+  var gen=generatePuzzle(diff,rng);
+  game={diff:diff,daily:!!daily,date:todayKey(),puzzle:gen.puzzle,solution:gen.solution,
+    values:gen.puzzle.slice(),notes:Array.from({length:81},function(){return[];}),
+    hinted:new Array(81).fill(false),mistakes:0,hints:0,seconds:0,paused:false,done:false,counted:false};
+  selected=game.values.indexOf(0);
+  undoStack=[];notesMode=false;
+  state.stats.played++;state.game=game;save();
+  renderAll();
+  setMsg(daily?"Today's Daily puzzle — the same grid for everyone. Good luck."
+    :"Fresh "+diff+" puzzle dealt ("+gen.givens+" numbers given). Tap a cell to begin.");
+}
+function setMsg(msg,win){var m=$("gameMsg");m.textContent=msg;m.className=win?"win":"";}
+
+/* ---------- rendering ---------- */
+var boardEl=$("board"),cellEls=[];
+(function buildBoard(){
+  for(var i=0;i<81;i++){
+    var b=document.createElement("button");
+    b.type="button";b.className="cell";b.dataset.i=i;b.setAttribute("role","gridcell");
+    if(COL[i]===2||COL[i]===5)b.classList.add("br");
+    if(ROW[i]===2||ROW[i]===5)b.classList.add("bb");
+    b.addEventListener("click",function(){select(Number(this.dataset.i));});
+    boardEl.appendChild(b);cellEls.push(b);
+  }
+  var pad=$("pad");
+  for(var d=1;d<=9;d++){
+    var p=document.createElement("button");p.type="button";p.dataset.d=d;
+    p.innerHTML=d+"<small></small>";
+    p.setAttribute("aria-label","Place number "+d);
+    p.addEventListener("click",function(){inputDigit(Number(this.dataset.d));});
+    pad.appendChild(p);
+  }
+})();
+
+function renderBoard(){
+  if(!game)return;
+  var selVal=selected>=0?game.values[selected]:0;
+  for(var i=0;i<81;i++){
+    var el=cellEls[i],v=game.values[i];
+    el.classList.toggle("given",game.puzzle[i]!==0);
+    el.classList.toggle("hinted",!!game.hinted[i]);
+    el.classList.toggle("wrong",v!==0&&v!==game.solution[i]);
+    el.classList.toggle("sel",i===selected);
+    el.classList.toggle("peer",selected>=0&&i!==selected&&PEERS[selected].indexOf(i)>=0);
+    el.classList.toggle("same",selVal!==0&&v===selVal&&i!==selected);
+    if(v!==0){el.textContent=v;}
+    else if(game.notes[i].length){
+      var html='<span class="notes">';
+      for(var d=1;d<=9;d++)html+="<i>"+(game.notes[i].indexOf(d)>=0?d:"")+"</i>";
+      el.innerHTML=html+"</span>";
+    }else{el.textContent="";}
+    el.setAttribute("aria-label","Row "+(ROW[i]+1)+" column "+(COL[i]+1)+(v?", "+v:", empty"));
+  }
+  /* pad remaining counts */
+  var placed=[0,0,0,0,0,0,0,0,0,0];
+  for(var j=0;j<81;j++)if(game.values[j]===game.solution[j]&&game.values[j]!==0)placed[game.values[j]]++;
+  var padBtns=$("pad").children;
+  for(var d2=1;d2<=9;d2++){
+    var left=9-placed[d2];
+    padBtns[d2-1].querySelector("small").textContent=left>0?left+" left":"";
+    padBtns[d2-1].classList.toggle("done",left<=0);
+  }
+  var correct=0,total=0;
+  for(var k=0;k<81;k++){if(game.puzzle[k]===0){total++;if(game.values[k]===game.solution[k])correct++;}}
+  $("progressBar").style.width=(total?Math.round(correct/total*100):0)+"%";
+}
+function renderMeta(){
+  if(!game)return;
+  $("diffPill").textContent=(game.daily?"Daily · ":"")+game.diff.charAt(0).toUpperCase()+game.diff.slice(1);
+  $("timer").textContent=fmtTime(game.seconds);
+  $("mistakes").textContent=game.mistakes;
+  $("hintsUsed").textContent=game.hints;
+  $("notesBtn").classList.toggle("on",notesMode);
+  $("pauseVeil").classList.toggle("show",!!game.paused&&!game.done);
+  var seg=$("diffSeg").children;
+  for(var i=0;i<seg.length;i++)seg[i].classList.toggle("on",seg[i].dataset.diff===game.diff);
+}
+function renderStats(){
+  var s=state.stats;
+  $("statPlayed").textContent=s.played;
+  $("statWon").textContent=s.won;
+  $("statStreak").textContent=s.streak;
+  var bests=Object.keys(s.best).map(function(k){return s.best[k];}).filter(function(v){return v>0;});
+  $("statBest").textContent=bests.length?fmtTime(Math.min.apply(null,bests)):"—";
+  var rows=[
+    [s.played,"Puzzles played"],[s.won,"Solved"],
+    [s.played?Math.round(s.won/s.played*100)+"%":"—","Solve rate"],
+    [s.streak,"Day streak"],
+    [s.best.easy?fmtTime(s.best.easy):"—","Best Easy"],
+    [s.best.medium?fmtTime(s.best.medium):"—","Best Medium"],
+    [s.best.hard?fmtTime(s.best.hard):"—","Best Hard"],
+    [s.best.expert?fmtTime(s.best.expert):"—","Best Expert"],
+    [s.dailyWon===todayKey()?"Done":"Not yet","Today's Daily"]
+  ];
+  $("ledgerGrid").innerHTML=rows.map(function(r){
+    return '<div class="stat"><b>'+esc(r[0])+"</b><span>"+esc(r[1])+"</span></div>";}).join("");
+}
+function renderAll(){renderBoard();renderMeta();renderStats();}
+
+/* ---------- play ---------- */
+function select(i){selected=i;renderBoard();}
+function snapshot(){undoStack.push(JSON.stringify({values:game.values,notes:game.notes,hinted:game.hinted,
+  mistakes:game.mistakes,hints:game.hints}));if(undoStack.length>120)undoStack.shift();}
+function persistGame(){state.game=game;save();}
+
+function inputDigit(d){
+  if(!game||game.done||game.paused||selected<0)return;
+  if(game.puzzle[selected]!==0){toast("That number is printed — it cannot change.");return;}
+  snapshot();
+  if(notesMode){
+    if(game.values[selected]!==0){undoStack.pop();return;}
+    var idx=game.notes[selected].indexOf(d);
+    if(idx>=0)game.notes[selected].splice(idx,1);else{game.notes[selected].push(d);game.notes[selected].sort();}
+  }else{
+    if(game.values[selected]===d){undoStack.pop();return;}
+    game.values[selected]=d;game.notes[selected]=[];game.hinted[selected]=false;
+    if(d!==game.solution[selected]){
+      game.mistakes++;
+      setMsg("That "+d+" cannot go there — mistake "+game.mistakes+". Erase it or Undo.");
+    }else{
+      PEERS[selected].forEach(function(p){
+        var n=game.notes[p].indexOf(d);if(n>=0)game.notes[p].splice(n,1);});
+      setMsg("Nice — that "+d+" belongs there.");
+    }
+  }
+  persistGame();renderBoard();renderMeta();checkWin();
+}
+function checkWin(){
+  if(!game||game.done)return;
+  for(var i=0;i<81;i++)if(game.values[i]!==game.solution[i])return;
+  game.done=true;
+  var s=state.stats;
+  if(!game.counted){
+    game.counted=true;s.won++;
+    s.winsByDiff[game.diff]=(s.winsByDiff[game.diff]||0)+1;
+    if(!s.best[game.diff]||game.seconds<s.best[game.diff])s.best[game.diff]=game.seconds;
+    var today=todayKey(),yest=todayKey(new Date(Date.now()-864e5));
+    if(s.lastWinDate===today){/* streak unchanged */}
+    else if(s.lastWinDate===yest){s.streak++;}
+    else{s.streak=1;}
+    s.lastWinDate=today;
+    if(game.daily)s.dailyWon=today;
+  }
+  persistGame();renderAll();
+  setMsg("Solved in "+fmtTime(game.seconds)+" with "+game.mistakes+" mistake"+(game.mistakes===1?"":"s")+
+    " and "+game.hints+" hint"+(game.hints===1?"":"s")+". The grid is yours.",true);
+  toast("Puzzle solved — "+fmtTime(game.seconds));
+  confettiBurst();
+}
+
+/* ---------- controls ---------- */
+$("diffSeg").addEventListener("click",function(e){
+  var b=e.target.closest("button[data-diff]");if(!b)return;
+  newGame(b.dataset.diff,false);
+});
+$("newBtn").addEventListener("click",function(){newGame(game?game.diff:"medium",false);});
+$("dailyBtn").addEventListener("click",function(){newGame("medium",true);});
+$("heroDailyBtn").addEventListener("click",function(){
+  newGame("medium",true);
+  document.getElementById("play").scrollIntoView({behavior:"smooth"});});
+$("notesBtn").addEventListener("click",function(){notesMode=!notesMode;renderMeta();
+  toast(notesMode?"Notes on — digits become pencil marks.":"Notes off — digits are answers.");});
+$("eraseBtn").addEventListener("click",function(){
+  if(!game||game.done||selected<0||game.puzzle[selected]!==0)return;
+  snapshot();game.values[selected]=0;game.notes[selected]=[];game.hinted[selected]=false;
+  persistGame();renderBoard();});
+$("undoBtn").addEventListener("click",function(){
+  if(!game||!undoStack.length){toast("Nothing to undo.");return;}
+  var prev=JSON.parse(undoStack.pop());
+  game.values=prev.values;game.notes=prev.notes;game.hinted=prev.hinted;
+  game.mistakes=prev.mistakes;game.hints=prev.hints;game.done=false;
+  persistGame();renderAll();setMsg("Stepped back one move.");});
+$("hintBtn").addEventListener("click",function(){
+  if(!game||game.done||game.paused)return;
+  var target=-1;
+  if(selected>=0&&game.puzzle[selected]===0&&game.values[selected]!==game.solution[selected])target=selected;
+  else{for(var i=0;i<81;i++)if(game.values[i]!==game.solution[i]){target=i;break;}}
+  if(target<0)return;
+  snapshot();
+  game.values[target]=game.solution[target];game.notes[target]=[];game.hinted[target]=true;game.hints++;
+  selected=target;
+  PEERS[target].forEach(function(p){var n=game.notes[p].indexOf(game.solution[target]);
+    if(n>=0)game.notes[p].splice(n,1);});
+  persistGame();renderAll();
+  setMsg("Hint: row "+(ROW[target]+1)+", column "+(COL[target]+1)+" is "+game.solution[target]+
+    ". Look at its row, column and box to see why.");
+  checkWin();});
+$("checkBtn").addEventListener("click",function(){
+  if(!game)return;
+  var wrong=0,empty=0;
+  for(var i=0;i<81;i++){if(game.values[i]===0)empty++;
+    else if(game.values[i]!==game.solution[i])wrong++;}
+  if(wrong===0&&empty===0)setMsg("Every cell is correct.",true);
+  else if(wrong===0)setMsg("No mistakes so far — "+empty+" cell"+(empty===1?"":"s")+" still empty. Keep going.");
+  else setMsg(wrong+" cell"+(wrong===1?" is":"s are")+" wrong (shown in red). "+empty+" still empty.");
+  renderBoard();});
+function setPaused(p){if(!game||game.done)return;game.paused=p;persistGame();renderMeta();}
+$("pauseBtn").addEventListener("click",function(){setPaused(true);});
+$("resumeBtn").addEventListener("click",function(){setPaused(false);});
+$("restartBtn").addEventListener("click",function(){
+  if(!game)return;
+  snapshot();
+  game.values=game.puzzle.slice();
+  game.notes=Array.from({length:81},function(){return[];});
+  game.hinted=new Array(81).fill(false);
+  game.mistakes=0;game.hints=0;game.seconds=0;game.done=false;game.paused=false;
+  selected=game.values.indexOf(0);
+  persistGame();renderAll();setMsg("Restarted — same puzzle, clean slate.");});
+$("copyBtn").addEventListener("click",function(){
+  if(!game)return;
+  var text="SudokuKit — "+(game.daily?"Daily ":"")+game.diff+" puzzle, "+todayKey()+"\n"+
+    (game.done?"Solved in "+fmtTime(game.seconds):"In progress at "+fmtTime(game.seconds))+
+    " · "+game.mistakes+" mistakes · "+game.hints+" hints\n"+
+    "https://abhiramunni.github.io/sudokukit/";
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(text).then(function(){toast("Result copied — paste it anywhere.");},
+      function(){toast(text);});
+  }else toast(text);});
+$("printBtn").addEventListener("click",function(){window.print();});
+var eraseArmed=false;
+$("eraseAllBtn").addEventListener("click",function(){
+  if(!eraseArmed){eraseArmed=true;this.textContent="Tap again to erase everything";
+    var btn=this;setTimeout(function(){eraseArmed=false;btn.textContent="Erase all my data";},3500);return;}
+  try{localStorage.removeItem(LS_KEY);}catch(e){}
+  state={seen:true,stats:{played:0,won:0,streak:0,lastWinDate:"",best:{},winsByDiff:{},dailyWon:""},game:null};
+  eraseArmed=false;this.textContent="Erase all my data";
+  newGame("medium",false);toast("All SudokuKit data erased from this browser.");});
+
+document.addEventListener("keydown",function(e){
+  if(!game)return;
+  if(e.key>="1"&&e.key<="9"){inputDigit(Number(e.key));return;}
+  if(e.key==="Backspace"||e.key==="Delete"){$("eraseBtn").click();return;}
+  if(e.key==="n"||e.key==="N"){$("notesBtn").click();return;}
+  if(e.key==="h"||e.key==="H"){$("hintBtn").click();return;}
+  if(e.key==="p"||e.key==="P"){setPaused(!game.paused);return;}
+  if(selected<0)return;
+  var r=ROW[selected],c=COL[selected];
+  if(e.key==="ArrowUp")r=Math.max(0,r-1);
+  else if(e.key==="ArrowDown")r=Math.min(8,r+1);
+  else if(e.key==="ArrowLeft")c=Math.max(0,c-1);
+  else if(e.key==="ArrowRight")c=Math.min(8,c+1);
+  else return;
+  e.preventDefault();select(r*9+c);
+});
+
+/* timer */
+setInterval(function(){
+  if(game&&!game.done&&!game.paused){game.seconds++;$("timer").textContent=fmtTime(game.seconds);
+    if(game.seconds%5===0)persistGame();}
+},1000);
+
+/* ---------- content ---------- */
+var TECHNIQUES=[
+  ["Scan the missing numbers","Pick a digit, say 7. Find every row, column and box that already has a 7 — the empty cells left over are the only places a 7 can go. Often only one survives."],
+  ["Naked single","Turn Notes on and pencil every candidate into a cell. If a cell ends up with just one candidate, that is its answer — no debate."],
+  ["Hidden single","A digit may have many candidate cells in a box, but if only one cell in that box can take it, it goes there even if the cell shows other notes too."],
+  ["Naked pair","Two cells in a row holding the same two candidates (say 3 and 8) lock those digits in — erase 3 and 8 from every other cell in that row."],
+  ["Pointing pair","If a digit's candidates inside a box all sit in one row, that digit cannot appear elsewhere in that row outside the box. Cross those notes out."],
+  ["Work the fullest lines","Rows, columns and boxes with the most numbers already filled crack first. Always start where the grid is nearly complete, not where it is empty."]
+];
+$("techCards").innerHTML=TECHNIQUES.map(function(t,i){
+  return '<article class="card reveal"><div class="num">'+(i+1)+"</div><h3>"+esc(t[0])+"</h3><p>"+esc(t[1])+"</p></article>";
+}).join("");
+
+var GUIDES=[
+  ["The one rule","Every row, every column and every 3×3 box must contain the digits 1 to 9 exactly once. That is the whole game — everything else is technique. A proper Sudoku, like every puzzle here, has exactly one solution reachable by logic alone."],
+  ["Which difficulty should I pick?","Easy (~42 numbers given) suits a first coffee. Medium (~34) is the classic newspaper level and the Daily puzzle's setting. Hard (~28) needs pairs and pointing. Expert (~24) will test every technique on this page. Fewer givens is not the only measure of difficulty, but it is a fair guide."],
+  ["Are hints cheating?","No — they are teaching. A hint reveals one cell and tells you where to look. Ask yourself which row, column or box forced that number, and you have learned the move for next time. Your hint count is recorded honestly in your result."],
+  ["What is the Daily puzzle?","One Medium puzzle generated from today's date, so everyone who opens SudokuKit today gets the identical grid. Solve it to keep your day streak alive, then compare times with a friend using Copy result."],
+  ["Is my progress saved?","Yes — your current grid, notes, timer, mistakes and ledger are stored in this browser only. Close the tab mid-puzzle and it will be exactly as you left it. Nothing leaves your device; Erase all my data in the ledger wipes it completely."],
+  ["A short history","The puzzle descends from 18th-century Latin squares; the modern 9×9 form appeared in a US puzzle magazine in 1979 as Number Place, then conquered Japan as Sudoku — 'single number' — before going worldwide in 2004–05. It remains the world's favourite morning ritual."]
+];
+$("guideList").innerHTML=GUIDES.map(function(g){
+  return "<details class='reveal'><summary>"+esc(g[0])+"</summary><p>"+esc(g[1])+"</p></details>";
+}).join("");
+
+/* ---------- confetti ---------- */
+function confettiBurst(){
+  var cv=$("confetti"),ctx=cv.getContext&&cv.getContext("2d");
+  if(!ctx)return;
+  cv.width=window.innerWidth;cv.height=window.innerHeight;
+  var colors=["#e8a33d","#b4502e","#a06a2c","#6b7c3f","#f3e7d3"],parts=[];
+  for(var i=0;i<130;i++)parts.push({x:Math.random()*cv.width,y:-20-Math.random()*cv.height*.35,
+    w:6+Math.random()*7,h:8+Math.random()*8,vy:2.2+Math.random()*3.2,vx:-1.6+Math.random()*3.2,
+    rot:Math.random()*Math.PI,vr:-.12+Math.random()*.24,c:colors[i%colors.length]});
+  var start=Date.now();
+  (function frame(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    parts.forEach(function(p){p.x+=p.vx;p.y+=p.vy;p.rot+=p.vr;
+      ctx.save();ctx.translate(p.x,p.y);ctx.rotate(p.rot);ctx.fillStyle=p.c;
+      ctx.fillRect(-p.w/2,-p.h/2,p.w,p.h);ctx.restore();});
+    if(Date.now()-start<2600)requestAnimationFrame(frame);
+    else ctx.clearRect(0,0,cv.width,cv.height);
+  })();
+}
+
+/* ---------- intro + coach + reveal ---------- */
+(function intro(){
+  var grid=$("introGrid"),nums=[5,3,9,6,8,2,1,4,7];
+  nums.forEach(function(n,i){
+    var s=document.createElement("span");s.textContent=n;s.style.animationDelay=(i*0.09)+"s";
+    grid.appendChild(s);});
+  var el=$("intro"),quick=state.seen;
+  if(quick)el.querySelector(".intro-bar i").style.animationDuration=".7s";
+  function dismiss(){if(el.classList.contains("done"))return;el.classList.add("done");
+    if(!state.seen){state.seen=true;save();setTimeout(startCoach,450);}}
+  el.addEventListener("click",dismiss);
+  el.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" ")dismiss();});
+  setTimeout(dismiss,quick?950:2900);
+})();
+
+var COACH=[
+  ["Welcome to the puzzle desk","Tap any empty cell, then tap a wooden number tile. The row, column and box light up so you can see what is already there."],
+  ["Pencil notes are your friend","Switch Notes on to jot candidate digits in small print. When you place a correct number, matching notes around it are cleaned up for you."],
+  ["One Daily grid, every morning","The Daily button deals the same Medium puzzle to everyone today. Solve it to build your streak — your ledger keeps the record."]
+];
+var coachIdx=0;
+function startCoach(){coachIdx=0;showCoach();$("coach").classList.add("show");}
+function showCoach(){
+  $("coachTitle").textContent=COACH[coachIdx][0];
+  $("coachBody").textContent=COACH[coachIdx][1];
+  $("coachStep").textContent="Step "+(coachIdx+1)+" of "+COACH.length;
+  $("coachBtn").textContent=coachIdx===COACH.length-1?"Start solving":"Next";
+}
+$("coachBtn").addEventListener("click",function(){
+  coachIdx++;
+  if(coachIdx>=COACH.length){$("coach").classList.remove("show");return;}
+  showCoach();});
+
+if("IntersectionObserver" in window){
+  var io=new IntersectionObserver(function(entries){
+    entries.forEach(function(en){if(en.isIntersecting){en.target.classList.add("in");io.unobserve(en.target);}});
+  },{threshold:.12});
+  document.querySelectorAll(".reveal").forEach(function(el){io.observe(el);});
+}else{
+  document.querySelectorAll(".reveal").forEach(function(el){el.classList.add("in");});
+}
+
+/* ---------- boot ---------- */
+$("todayLine").textContent=new Date().toLocaleDateString("en-IN",
+  {weekday:"long",day:"numeric",month:"long",year:"numeric"});
+if(state.game&&state.game.puzzle&&state.game.solution){
+  game=state.game;
+  if(!game.notes)game.notes=Array.from({length:81},function(){return[];});
+  if(!game.hinted)game.hinted=new Array(81).fill(false);
+  selected=game.values.indexOf(0);
+  renderAll();
+  setMsg(game.done?"That puzzle is solved. Deal a fresh one above."
+    :"Welcome back — your "+game.diff+" puzzle is exactly as you left it.");
+}else{
+  newGame("medium",true);
+}
+</script>
+</body>
+</html>
